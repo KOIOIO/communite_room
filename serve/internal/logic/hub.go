@@ -5,6 +5,7 @@ import (
 	"communicate_room/serve/internal/util"
 	"encoding/json"
 	"fmt"
+	"sync"
 )
 
 type Hub struct {
@@ -12,6 +13,7 @@ type Hub struct {
 	Broadcast  chan []byte
 	Register   chan *model.Connection
 	Unregister chan *model.Connection
+	mu         sync.Mutex // 用于保护 Clients 并发访问
 }
 
 var HubInstance = &Hub{
@@ -21,26 +23,41 @@ var HubInstance = &Hub{
 	Unregister: make(chan *model.Connection),
 }
 
-var UserList = []string{}
+var (
+	UserList   = []string{}
+	userListMu sync.Mutex // 用于保护 UserList 并发访问
+)
 
 func (h *Hub) Run() {
 	for {
 		select {
 		case conn := <-h.Register:
+			h.mu.Lock()
 			h.Clients[conn] = true
+			h.mu.Unlock()
 			conn.Data.Ip = conn.Ws.RemoteAddr().String()
 			conn.Data.Type = "handshake"
-			conn.Data.UserList = UserList
-			data, _ := json.Marshal(conn.Data)
+			userListMu.Lock()
+			conn.Data.UserList = make([]string, len(UserList))
+			copy(conn.Data.UserList, UserList)
+			userListMu.Unlock()
+			data, err := json.Marshal(conn.Data)
+			if err != nil {
+				fmt.Printf("JSON marshal error: %v\n", err)
+				continue
+			}
 			conn.Sc <- data
 
 		case conn := <-h.Unregister:
+			h.mu.Lock()
 			if _, ok := h.Clients[conn]; ok {
 				delete(h.Clients, conn)
 				close(conn.Sc)
 			}
+			h.mu.Unlock()
 
 		case message := <-h.Broadcast:
+			h.mu.Lock()
 			for conn := range h.Clients {
 				select {
 				case conn.Sc <- message:
@@ -49,6 +66,7 @@ func (h *Hub) Run() {
 					close(conn.Sc)
 				}
 			}
+			h.mu.Unlock()
 		}
 	}
 }
@@ -65,25 +83,48 @@ func reader(c *model.Connection) {
 			HubInstance.Unregister <- c
 			break
 		}
-		json.Unmarshal(message, &c.Data)
+		err = json.Unmarshal(message, &c.Data)
+		if err != nil {
+			fmt.Printf("JSON unmarshal error: %v\n", err)
+			continue
+		}
 		switch c.Data.Type {
 		case "login":
 			c.Data.User = c.Data.Content
 			c.Data.From = c.Data.User
+			userListMu.Lock()
 			UserList = append(UserList, c.Data.User)
-			c.Data.UserList = UserList
-			data, _ := json.Marshal(c.Data)
+			c.Data.UserList = make([]string, len(UserList))
+			copy(c.Data.UserList, UserList)
+			userListMu.Unlock()
+			data, err := json.Marshal(c.Data)
+			if err != nil {
+				fmt.Printf("JSON marshal error: %v\n", err)
+				continue
+			}
 			HubInstance.Broadcast <- data
 
 		case "user":
 			c.Data.Type = "user"
-			data, _ := json.Marshal(c.Data)
+			data, err := json.Marshal(c.Data)
+			if err != nil {
+				fmt.Printf("JSON marshal error: %v\n", err)
+				continue
+			}
 			HubInstance.Broadcast <- data
 
 		case "logout":
 			c.Data.Type = "logout"
+			userListMu.Lock()
 			UserList = util.Remove(UserList, c.Data.User)
-			data, _ := json.Marshal(c.Data)
+			c.Data.UserList = make([]string, len(UserList))
+			copy(c.Data.UserList, UserList)
+			userListMu.Unlock()
+			data, err := json.Marshal(c.Data)
+			if err != nil {
+				fmt.Printf("JSON marshal error: %v\n", err)
+				continue
+			}
 			HubInstance.Broadcast <- data
 			HubInstance.Unregister <- c
 
@@ -95,7 +136,14 @@ func reader(c *model.Connection) {
 
 func writer(c *model.Connection) {
 	for msg := range c.Sc {
-		c.Ws.WriteMessage(1, msg)
+		err := c.Ws.WriteMessage(1, msg)
+		if err != nil {
+			fmt.Printf("Write message error: %v\n", err)
+			break
+		}
 	}
-	c.Ws.Close()
+	err := c.Ws.Close()
+	if err != nil {
+		fmt.Printf("Close WebSocket error: %v\n", err)
+	}
 }

@@ -1,12 +1,17 @@
 <template>
   <div class="container">
-    <h1>🍏 Apple 风格聊天室</h1>
+    <h1 class="title">🍏 Apple 风格聊天室</h1>
     <div class="chat-wrapper">
       <UserList :users="users" />
       <MessageList :messages="messages" />
     </div>
-    <textarea v-model="msg" @keydown.enter.prevent="send" placeholder="输入消息..." />
-    <button @click="send">发送</button>
+    <textarea
+        v-model="msg"
+        @keydown.enter.prevent="send"
+        placeholder="输入消息..."
+        class="input-message"
+    />
+    <button @click="send" class="send-button">发送</button>
   </div>
 </template>
 
@@ -30,23 +35,28 @@ onMounted(() => {
   }
 
   ws.onmessage = (e) => {
-    const data = JSON.parse(e.data)
-    switch (data.type) {
-      case 'system':
-        messages.value.push('系统消息: ' + data.content)
-        break
-      case 'user':
-        messages.value.push(data.from + ': ' + data.content)
-        break
-      case 'handshake':
-        ws.send(JSON.stringify({ type: 'login', content: uname }))
-        break
-      case 'login':
-      case 'logout':
-        users.value = data.user_list
-        const action = data.type === 'login' ? '上线' : '下线'
-        messages.value.push(`系统消息: ${data.content} 已${action}`)
-        break
+    try {
+      const data = JSON.parse(e.data)
+      console.log('接收到的消息:', data) // 打印接收到的消息，方便调试
+      switch (data.type) {
+        case 'system':
+          messages.value.push('系统消息: ' + data.content)
+          break
+        case 'user':
+          messages.value.push(data.from + ': ' + data.content)
+          break
+        case 'handshake':
+          ws.send(JSON.stringify({ type: 'login', content: uname }))
+          break
+        case 'login':
+        case 'logout':
+          users.value = data.user_list
+          const action = data.type === 'login' ? '上线' : '下线'
+          messages.value.push(`系统消息: ${data.content} 已${action}`)
+          break
+      }
+    } catch (error) {
+      console.error('解析消息出错:', error)
     }
   }
 
@@ -67,37 +77,74 @@ function send() {
 .container {
   width: 800px;
   margin: 50px auto;
-  background: #fff;
+  background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
   border-radius: 20px;
   padding: 20px;
-  box-shadow: 0 15px 30px rgba(0, 0, 0, 0.05);
+  box-shadow: 0 15px 30px rgba(0, 0, 0, 0.1);
   text-align: center;
+  animation: fadeIn 0.5s ease-out;
 }
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.title {
+  background: linear-gradient(45deg, #007aff, #005fdb);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  font-size: 2.5rem;
+  margin-bottom: 20px;
+}
+
 .chat-wrapper {
   display: flex;
-  border: 1px solid #ccc;
+  border: 1px solid rgba(204, 204, 204, 0.5);
   height: 300px;
   margin-bottom: 15px;
   border-radius: 12px;
   overflow: hidden;
+  background: rgba(255, 255, 255, 0.8);
+  box-shadow: 0 5px 15px rgba(0, 0, 0, 0.05);
 }
-textarea {
+
+.input-message {
   width: 90%;
   padding: 10px;
   border-radius: 10px;
-  border: 1px solid #ccc;
+  border: 1px solid rgba(204, 204, 204, 0.5);
   resize: none;
+  background: rgba(255, 255, 255, 0.8);
+  transition: border-color 0.3s ease, box-shadow 0.3s ease;
+  color: #333;
 }
-button {
+
+.input-message:focus {
+  outline: none;
+  border-color: #007aff;
+  box-shadow: 0 0 5px rgba(0, 122, 255, 0.5);
+}
+
+.send-button {
   margin-top: 10px;
   padding: 10px 20px;
-  background: #007aff;
+  background: linear-gradient(45deg, #007aff, #005fdb);
   color: white;
   border: none;
   border-radius: 10px;
   cursor: pointer;
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
 }
-button:hover {
-  background: #005fdb;
+
+.send-button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 5px 10px rgba(0, 95, 219, 0.3);
 }
 </style>
