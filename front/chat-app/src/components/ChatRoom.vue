@@ -1,17 +1,31 @@
 <template>
   <div class="container">
-    <h1 class="title">🍏 Apple 风格聊天室</h1>
-    <div class="chat-wrapper">
-      <UserList :users="users" />
-      <MessageList :messages="messages" />
-    </div>
-    <textarea
-        v-model="msg"
-        @keydown.enter.prevent="send"
-        placeholder="输入消息..."
+    <h1 class="title">皮外交易场所</h1>
+    <div v-if="!connected" class="login-panel" style="margin-bottom: 12px;">
+      <input
+        v-model="uname"
+        placeholder="请输入用户名"
         class="input-message"
-    />
-    <button @click="send" class="send-button">发送</button>
+        style="width: 60%; height: 36px;"
+      />
+      <div style="margin-top: 10px;">
+        <button @click="connect" class="send-button">确定</button>
+      </div>
+    </div>
+
+    <div v-else>
+      <div class="chat-wrapper">
+        <UserList :users="users" />
+        <MessageList :messages="messages" />
+      </div>
+      <textarea
+          v-model="msg"
+          @keydown.enter.prevent="send"
+          placeholder="输入消息..."
+          class="input-message"
+      />
+      <button @click="send" class="send-button">发送</button>
+    </div>
   </div>
 </template>
 
@@ -21,38 +35,51 @@ import { uuid } from '../utils/uuid'
 import UserList from './UserList.vue'
 import MessageList from './MessageList.vue'
 
-const uname = prompt('请输入用户名', 'user' + uuid())
+const uname = ref('user' + uuid())
 const users = ref([])
 const messages = ref([])
 const msg = ref('')
 let ws
+const connected = ref(false)
 
-onMounted(() => {
-  ws = new WebSocket('ws://127.0.0.1:8080/ws')
+function connect() {
+  const name = uname.value.trim()
+  if (!name) {
+    messages.value.push('系统消息：请输入用户名')
+    return
+  }
+  if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
+    connected.value = true
+    return
+  }
+
+  const wsProtocol = window.location.protocol === 'https:' ? 'wss' : 'ws'
+  ws = new WebSocket(`${wsProtocol}://${window.location.host}/ws`)
+  connected.value = true
 
   ws.onopen = () => {
-    messages.value.push('系统消息：建立连接成功')
+    messages.value.push({ type: 'system', content: '建立连接成功' })
   }
 
   ws.onmessage = (e) => {
     try {
       const data = JSON.parse(e.data)
-      console.log('接收到的消息:', data) // 打印接收到的消息，方便调试
+      console.log('接收到的消息:', data)
       switch (data.type) {
         case 'system':
-          messages.value.push('系统消息: ' + data.content)
+          messages.value.push({ type: 'system', content: data.content })
           break
         case 'user':
-          messages.value.push(data.from + ': ' + data.content)
+          messages.value.push({ type: 'user', from: data.from, content: data.content, self: data.from === uname.value })
           break
         case 'handshake':
-          ws.send(JSON.stringify({ type: 'login', content: uname }))
+          ws.send(JSON.stringify({ type: 'login', content: uname.value }))
           break
         case 'login':
         case 'logout':
           users.value = data.user_list
           const action = data.type === 'login' ? '上线' : '下线'
-          messages.value.push(`系统消息: ${data.content} 已${action}`)
+          messages.value.push({ type: 'system', content: `${data.content} 已${action}` })
           break
       }
     } catch (error) {
@@ -61,14 +88,14 @@ onMounted(() => {
   }
 
   ws.onerror = () => {
-    messages.value.push('系统消息 : 出错了,请退出重试.')
+    messages.value.push({ type: 'system', content: '出错了,请退出重试.' })
   }
-})
+}
 
 function send() {
   if (!msg.value.trim()) return
   const content = msg.value.trim()
-  ws.send(JSON.stringify({ type: 'user', content }))
+  ws.send(JSON.stringify({ type: 'user', from: uname.value, content }))
   msg.value = ''
 }
 </script>
@@ -148,3 +175,5 @@ function send() {
   box-shadow: 0 5px 10px rgba(0, 95, 219, 0.3);
 }
 </style>
+
+《》

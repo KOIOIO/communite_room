@@ -3,8 +3,10 @@ package handler
 import (
 	"communicate_room/serve/internal/logic"
 	"communicate_room/serve/internal/model"
-	"github.com/gorilla/websocket"
 	"net/http"
+
+	"github.com/gin-gonic/gin"
+	"github.com/gorilla/websocket"
 )
 
 var upgrader = &websocket.Upgrader{
@@ -13,8 +15,8 @@ var upgrader = &websocket.Upgrader{
 	CheckOrigin:     func(r *http.Request) bool { return true },
 }
 
-func WsHandler(w http.ResponseWriter, r *http.Request) {
-	ws, err := upgrader.Upgrade(w, r, nil)
+func WsHandler(c *gin.Context) {
+	ws, err := upgrader.Upgrade(c.Writer, c.Request, nil)
 	if err != nil {
 		return
 	}
