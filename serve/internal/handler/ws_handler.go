@@ -1,7 +1,8 @@
 package handler
 
 import (
-	"communicate_room/serve/internal/logic"
+	"communicate_room/serve/internal/logic/Hub"
+	"communicate_room/serve/internal/logic/connection_routine"
 	"communicate_room/serve/internal/model"
 	"net/http"
 
@@ -25,10 +26,10 @@ func WsHandler(c *gin.Context) {
 		Sc:   make(chan []byte, 256),
 		Data: &model.Data{},
 	}
-	logic.HubInstance.Register <- conn
-	go logic.HandleConnection(conn)
+	connection_routine.HubInstance.Register <- conn
+	go connection_routine.HandleConnection(conn)
 }
 
 func StartHub() {
-	logic.HubInstance.Run()
+	Hub.RunHub(connection_routine.HubInstance)
 }

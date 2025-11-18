@@ -55,6 +55,7 @@ function connect() {
 
   const wsProtocol = window.location.protocol === 'https:' ? 'wss' : 'ws'
   ws = new WebSocket(`${wsProtocol}://${window.location.host}/ws`)
+  try { localStorage.setItem('chat_uname', name) } catch {}
   connected.value = true
 
   ws.onopen = () => {
@@ -177,3 +178,11 @@ function send() {
 </style>
 
 《》
+onMounted(() => {
+  try {
+    const saved = localStorage.getItem('chat_uname')
+    if (saved && saved.trim()) {
+      uname.value = saved.trim()
+    }
+  } catch {}
+})
