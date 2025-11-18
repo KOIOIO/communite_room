@@ -2,11 +2,19 @@ package router
 
 import (
 	"communicate_room/serve/internal/handler"
-	"github.com/gorilla/mux"
+
+	"communicate_room/serve/internal/util/middleware"
+
+	"github.com/gin-gonic/gin"
 )
 
-func SetupRouter() *mux.Router {
-	r := mux.NewRouter()
-	r.HandleFunc("/ws", handler.WsHandler)
+// InitRouter 初始化 Gin 路由。
+// 注意：不在此函数内启动服务，由 main.go 统一调用 r.Run。
+func InitRouter() *gin.Engine {
+	r := gin.Default()
+	r.Use(middleware.Logger())
+	r.Use(middleware.Cors())
+	// 适配 net/http 风格的 WsHandler 到 Gin Handler
+	r.GET("/ws", handler.WsHandler)
 	return r
 }

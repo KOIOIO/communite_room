@@ -1,10 +1,13 @@
 package handler
 
 import (
-	"communicate_room/serve/internal/logic"
+	"communicate_room/serve/internal/logic/Hub"
+	"communicate_room/serve/internal/logic/connection_routine"
 	"communicate_room/serve/internal/model"
-	"github.com/gorilla/websocket"
 	"net/http"
+
+	"github.com/gin-gonic/gin"
+	"github.com/gorilla/websocket"
 )
 
 var upgrader = &websocket.Upgrader{
@@ -13,8 +16,8 @@ var upgrader = &websocket.Upgrader{
 	CheckOrigin:     func(r *http.Request) bool { return true },
 }
 
-func WsHandler(w http.ResponseWriter, r *http.Request) {
-	ws, err := upgrader.Upgrade(w, r, nil)
+func WsHandler(c *gin.Context) {
+	ws, err := upgrader.Upgrade(c.Writer, c.Request, nil)
 	if err != nil {
 		return
 	}
@@ -23,10 +26,10 @@ func WsHandler(w http.ResponseWriter, r *http.Request) {
 		Sc:   make(chan []byte, 256),
 		Data: &model.Data{},
 	}
-	logic.HubInstance.Register <- conn
-	go logic.HandleConnection(conn)
+	connection_routine.HubInstance.Register <- conn
+	go connection_routine.HandleConnection(conn)
 }
 
 func StartHub() {
-	logic.HubInstance.Run()
+	Hub.RunHub(connection_routine.HubInstance)
 }

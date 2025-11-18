@@ -1,5 +1,12 @@
 <template>
-  <div class="user-panel">
+  <div
+    class="user-panel"
+    ref="panelRef"
+    @mousedown="onMouseDown"
+    @mouseleave="onMouseUp"
+    @mouseup="onMouseUp"
+    @mousemove="onMouseMove"
+  >
     <p class="online-count">当前在线: {{ users.length }}</p>
     <transition-group name="user-fade">
       <div class="user-item" v-for="(user, index) in users" :key="index">
@@ -10,9 +17,33 @@
 </template>
 
 <script setup>
+import { ref } from 'vue'
 defineProps({
   users: Array
 })
+
+const panelRef = ref(null)
+const isDragging = ref(false)
+let startY = 0
+let startScrollTop = 0
+
+function onMouseDown(e) {
+  isDragging.value = true
+  startY = e.clientY
+  startScrollTop = panelRef.value.scrollTop
+  panelRef.value.classList.add('grabbing')
+}
+
+function onMouseMove(e) {
+  if (!isDragging.value) return
+  const dy = e.clientY - startY
+  panelRef.value.scrollTop = startScrollTop - dy
+}
+
+function onMouseUp() {
+  isDragging.value = false
+  panelRef.value && panelRef.value.classList.remove('grabbing')
+}
 </script>
 
 <style scoped>
@@ -23,6 +54,8 @@ defineProps({
   border-radius: 10px;
   box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
   margin-right: 15px;
+  overflow-y: auto;
+  cursor: grab;
 }
 
 .online-count {
@@ -43,6 +76,10 @@ defineProps({
   transition: transform 0.2s ease;
 }
 
+.user-item p {
+  color: #000;
+}
+
 .user-item:hover {
   transform: translateX(5px);
 }
@@ -57,5 +94,9 @@ defineProps({
 .user-fade-leave-to {
   opacity: 0;
   transform: translateY(10px);
+}
+
+.grabbing {
+  cursor: grabbing;
 }
 </style>
